@@ -2,9 +2,9 @@
 
 ## Description
 
-This MATLAB-based algorithm performs a deconvolution of thermal response test (TRT) data to recover a short-term transfer function. The algorithm works on all kinds of ground heat exchanger (GHE) and with most heating power profile used during the TRT. The short-term transfer function can then be combined to long-term transfer function to validate the GHE response to various heat load profile from a building.
+This algorithm, based on MATLAB and PYTHON performs a deconvolution of thermal response test (TRT) data to recover a short-term transfer function. The algorithm works on single or double U-loop ground heat exchanger (GHE) or on standing column well. It is also validated against various types of heating power profile.
 
-This algorithm is better described in the reference for this work.
+The deconvolution methodology is an optimization-based approach that sets the values of nodes on the transfer function by minimizing a multi-objective function. The nodes of the transfer function are then interpolated to obtain a full time scale transfer function. For more information, interested readers are refered to the scientific articles in the following section. The corresponding email of the author is: gabriel.dion@polymtl.ca.
 
 ## Reference for this work
 
