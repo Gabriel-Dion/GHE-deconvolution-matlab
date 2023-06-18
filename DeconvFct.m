@@ -30,12 +30,12 @@ function [gInt,dgInt,TConv,Out,Time] = DeconvFct(f,TExp)
 % Date: 06-2022
 % Version: 2.3.0
 %_______________________________________________________________________________
+
 %% 0 - Initialization
 tic;                                % Start timer
 nData = length(TExp);               % Total number of time step
 Idall = (1:nData)';                 % Numbered time step signal
 DataValidation(f,TExp)              % Inputs validation
-
 
 %% 1 - Initial guess
 
@@ -50,7 +50,6 @@ g0Id = g0(Id);
 % 1.3 - [Temporary] Verification of the initial guess% 
 % [TIni] = convFFT(f,g0);
 % figure(1001);hold on; plot(TIni); plot(TExp); hold off
-
 
 %% 2 - Set the solver parameters
 
@@ -70,7 +69,6 @@ ub = [];
 % Note: Usually, ConstDeriv2 is best, but if bad results occurs after
 % deconvolution, try with ConstDeriv1 and no constraint in last resort.
 
-
 %% 3 - Weights for the multi-objective function
 W.T = 1;                            % Weight for T
 W.dg = 10;                          % Weight for dg
@@ -81,8 +79,6 @@ if nData <= 300
 else
     W.TA = [3*ones(300,1);1*ones((nData-300),1)]; % Weight vector for T
 end
-
-
 
 %% 4 - Set the solver options
 opts = optimoptions('fmincon');     % Choose the programming solver
@@ -97,17 +93,16 @@ opts.Display = 'final-detailed';    % Display iteration progress symmary
 opts.UseParallel = true;            % Use parallel computing
 opts.HonorBounds = true;            % Constraints respected at all iteration
 
-
 %% 5 - Call minimization solver
 
 % Set the equation for the objective function calculation
 [gOpt,~,~,Out] = fmincon(@(gIter) ObjFun_ghat(gIter,Id,Idall,f,TExp,W),...
     g0Id,A,B,Aeq,Beq,lb,ub,[],opts);
 
-
 %% 6 - Interpolation and final convolution
 
 % 5.1 - Interpolation
+gOpt(1) = 0;    % Manual correction
 gInt = pchip(Id,gOpt,Idall);
 dgInt = diff([0;gInt]);
 
@@ -123,9 +118,7 @@ S.Id0 = Id;
 S.nId0 = nId;
 S.g0 = g0;
 
-
 end
-
 
 %% Additional functions
 
