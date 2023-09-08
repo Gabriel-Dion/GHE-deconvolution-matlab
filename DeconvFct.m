@@ -14,7 +14,7 @@ function [g,T,varargout] = DeconvFct(f,TExp,varargin)
 %       - n: Number of nodes (default: 30)
 %       - OptimTol: Optimality tolerance for solver (default: 1e-6)
 %       - StepTol: Step tolerance for solver (default: 1e-10)
-%       - C: Choice of constraints:
+%       - C: Choice of constraints (default: 2):
 %           0: No constraint
 %           1: Positivity
 %           2: Positivity and negative derivative slope
@@ -45,7 +45,7 @@ function [g,T,varargout] = DeconvFct(f,TExp,varargin)
 %
 % Author: Gabriel Dion
 % Date: 08-2023
-% Version: 3.0.0
+% Version: 3.0.1
 %_______________________________________________________________________________
 
 %% 0 - Initialization
@@ -97,7 +97,7 @@ W.dg = 10;                          % Weight for dg
 W.ddg = 100;                        % Weight for ddg
 
 % Weight vector for T
-W.TA = [3*ones(nData*0.05,1);1*ones((nData*0.95),1)];
+W.TA = [3*ones(round(nData*0.05),1);1*ones(round(nData*0.95),1)];
 W.TA = W.TA(1:nData);
 
 %% 4 - Inversion solver
@@ -437,7 +437,7 @@ if length(varargin) >= 4
         if mod(varargin{4},2)==0 || mod(varargin{4},2)==1
             C = varargin{4};
         else
-            error('Optional input for constraints must be an integer [1->3].')
+            error('Optional input for constraints must be an integer [0->2].')
         end
     end
 end
