@@ -45,7 +45,7 @@ function [g,T,varargout] = DeconvFct(f,TExp,varargin)
 %
 % Author: Gabriel Dion
 % Date: 08-2023
-% Version: 3.0.1
+% Version: 3.0.2
 %_______________________________________________________________________________
 
 %% 0 - Initialization
@@ -130,7 +130,7 @@ T = convFFT(f,g);
 
 % 5.3 - Plot final temperature and STgF
 if show_g_End == true
-    PlotResults(g,T,TExp,2)
+    PlotResults(g,T,TExp,2,Id)
 end
 
 %% 6 - Nested function for iteration outputs
@@ -485,7 +485,11 @@ subplot(2,1,1)
 
 yyaxis left;
 hold on
-plot(g,'LineWidth',1.2,'Color','k')
+if isempty(varargin)
+    plot(g,'LineWidth',1.2,'Color','k')
+else
+    plot(g,'LineWidth',1.2,'Color','k','Marker','o','MarkerIndices',varargin{1})
+end
 
 ax = gca; ax.FontName = 'Times'; ax.FontSize = 9;
 ax.YMinorTick = 'on'; ax.XMinorTick = 'on';
