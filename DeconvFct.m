@@ -9,7 +9,6 @@ function [g,T,varargout] = DeconvFct(f,TExp,varargin)
 % Inputs:
 %   - f: Incremental perturbation function (see note [2] below) [degC, W, W/m]
 %   - TExp: Experimental temperature variation (T_exp = T_out-T_0) [degC]
-%   - varargin: [optionnal] Optimality and Step tolerances [-]
 %   - [Optionnal Inputs]:
 %       - n: Number of nodes (default: 30)
 %       - OptimTol: Optimality tolerance for solver (default: 1e-6)
