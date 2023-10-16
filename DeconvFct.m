@@ -12,7 +12,7 @@ function [g,T,varargout] = DeconvFct(f,TExp,varargin)
 %   - [Optionnal Inputs]:
 %       - n: Number of nodes (default: 30)
 %       - OptimTol: Optimality tolerance for solver (default: 1e-6)
-%       - StepTol: Step tolerance for solver (default: 1e-10)
+%       - StepTol: Step tolerance for solver (default: 1e-15)
 %       - C: Choice of constraints (default: 2):
 %           0: No constraint
 %           1: Positivity
@@ -396,7 +396,7 @@ function [n,OptimTol,StepTol,C,show_g_Ini,show_g_End] = OptsValidation(varargin)
 
 n = 30;
 OptimTol = 1e-6;
-StepTol = 1e-10;
+StepTol = 1e-15;
 C = 2;
 show_g_Ini = false;
 show_g_End = false;
@@ -517,7 +517,7 @@ hold off
 
 xlabel('Time steps','interpreter','latex');
 ylabel('$T_{out}-T_0$ [$^\circ$C]','interpreter','latex')
-legend('Convolved','Experimental',...
+legend('Experimental','Convolved',...
     'location','best','fontsize',9,'fontname','Times','interpreter','latex')
 box on; ax = gca; ax.FontName = 'Times'; ax.FontSize = 9;
 ax.YMinorTick = 'on'; ax.XMinorTick = 'on';
