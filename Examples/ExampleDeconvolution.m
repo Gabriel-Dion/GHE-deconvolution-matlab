@@ -1,5 +1,8 @@
-% Deconvolution Example
+% Example of deconvolution on thermal response test data
 clearvars; close all; clc
+ProjectFolder = pwd../;
+addpath([ProjectFolder,'Functions'])
+addpath([ProjectFolder,'Data'])
 
 % Import synthetic Data
 load('Data.mat')
