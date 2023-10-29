@@ -44,7 +44,7 @@ function [g,T,varargout] = DeconvFct(f,TExp,varargin)
 %
 % Author: Gabriel Dion
 % Date: 08-2023
-% Version: 3.0.2
+% Version: 3.0.3
 %_______________________________________________________________________________
 
 %% 0 - Initialization
@@ -68,7 +68,7 @@ g0Id = g0(Id);
 
 % 1.3 - [Temporary] Verification of the initial guess
 if show_g_Ini == true
-    PlotResults(g0,convFFT(f,g0),TExp,1)
+    PlotResults(Id,g0,ConvFct(f,g0),TExp,1)
 end
 
 %% 2 - Set the solver parameters
@@ -125,11 +125,11 @@ gOpt(1) = 0;                        % Manual correction
 g = pchip(Id,gOpt,Idall);
 
 % 5.2 - Convolved temperature variations using the estimated STgF (gHat)
-T = convFFT(f,g);
+T = ConvFct(f,g);
 
 % 5.3 - Plot final temperature and STgF
 if show_g_End == true
-    PlotResults(g,T,TExp,2,Id)
+    PlotResults(Id,g,T,TExp,2)
 end
 
 %% 6 - Nested function for iteration outputs
@@ -191,7 +191,7 @@ dgInt = diff([0;gInt]);             % First derivative
 ddgInt = diff([0;gInt],2);          % Second derivative
 
 % 3 - Calculate the convolved temperature variation and partial autocorrelation
-TConv = convFFT(f,gInt);            % Convolve temperature
+TConv = ConvFct(f,gInt);            % Convolve temperature
 
 % 4 - Compute each weighted term of the multi-objective function to minimize
 E(1) = W.T*rms(W.TA.*(TConv-TExp)); % T
@@ -254,7 +254,7 @@ Idall = (1:length(Te))';
 x0 = [1,1];
 
 % Objective function as the norm l2 of the residual
-ObjFun = @(x) rms(convFFT(f,(x(1)*expint(x(2)./Idall)))-Te);
+ObjFun = @(x) rms(ConvFct(f,(x(1)*expint(x(2)./Idall)))-Te);
 
 % Performing the minimization of 2 parameters
 xOpt = fminsearch(@(x) ObjFun(x),x0);
@@ -434,11 +434,12 @@ end
 end
 
 
-function PlotResults(g,TConv,T,numFig)
+function PlotResults(Id,g,TConv,T,numFig)
 %_______________________________________________________________________________
 % Plot the results of the deconvolution.
 %
 % Inputs:
+%   - Id: Notes position on the transfer function [-]
 %   - g: Transfer function [-]
 %   - TConv: Convolved temperature variation [degC]
 %   - T: Experimental temperature variation [degC]
@@ -451,11 +452,8 @@ subplot(2,1,1)
 
 yyaxis left;
 hold on
-if isempty(varargin)
-    plot(g,'LineWidth',1.2,'Color','k')
-else
-    plot(g,'LineWidth',1.2,'Color','k','Marker','o','MarkerIndices',varargin{1})
-end
+plot(g,'LineWidth',1.2,'Color','k',...
+    'Marker','o','MarkerIndices',Id,'MarkerSize',3)
 
 ax = gca; ax.FontName = 'Times'; ax.FontSize = 9;
 ax.YMinorTick = 'on'; ax.XMinorTick = 'on';

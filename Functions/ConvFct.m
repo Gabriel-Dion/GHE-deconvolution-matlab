@@ -1,4 +1,4 @@
-function [y] = convFFT(f,g)
+function [y] = ConvFct(f,g)
 %_______________________________________________________________________________
 % [y]=convFFT(f,g)
 % Performs the non-circular convolution of functions f and g in the spectral
