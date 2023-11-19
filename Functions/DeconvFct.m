@@ -1,4 +1,4 @@
-function [g,T,varargout] = DeconvFct(f,TExp,varargin)
+function [g,T,varargout] = DeconvFct(t,f,TExp,varargin)
 %_______________________________________________________________________________
 % [g,TConv,varargout] = Deconv(f,Texp,varargin)
 % Optimization algorithm to perform deconvolution on the experimental data
@@ -7,10 +7,11 @@ function [g,T,varargout] = DeconvFct(f,TExp,varargin)
 % temperature variations.
 %
 % Inputs:
+%   - t: Time array, starting at 0, with constant time step (see [1]) (s)
 %   - f: Incremental perturbation function (see note [2] below) [degC, W, W/m]
 %   - TExp: Experimental temperature variation (T_exp = T_out-T_0) [degC]
 %   - [Optionnal Inputs]:
-%       - n: Number of nodes (default: 30)
+%       - n: Number of nodes (default: 35)
 %       - OptimTol: Optimality tolerance for solver (default: 1e-6)
 %       - StepTol: Step tolerance for solver (default: 1e-15)
 %       - C: Choice of constraints (default: 2):
@@ -43,46 +44,42 @@ function [g,T,varargout] = DeconvFct(f,TExp,varargin)
 % Geothermics, 100, 102302. https://doi.org/10.1016/j.geothermics.2021.102302
 %
 % Author: Gabriel Dion
-% Date: 08-2023
-% Version: 3.0.3
+% Date: 11-2023
+% Version: 3.0.4
 %_______________________________________________________________________________
 
-%% 0 - Initialization
+% 0 - Data validation and initialization
 tic;                                % Start timer
-nData = length(TExp);               % Total number of time step
-Idall = (1:nData)';                 % Numbered time step signal
-IterOut = [];                     % Iteration output of the optimizer
+IterOut = [];                       % Iteration output of the optimizer
 
-% Inputs validation
-DataValidation(f,TExp)
+DataValidation(t,f,TExp)
 [n,OptimTol,StepTol,C,show_g_Ini,show_g_End] = OptsValidation(varargin{:});
 
-%% 1 - Initial guess
+% 1 - Initial parameters
+nData = length(TExp);               % Total number of time step
+Idall = (1:nData)';                 % Numbered time step signal
 
-% 1.1 - Anchor points specification
+% 2 - Define nodes positions
 Id = SetNodes(nData,n);
 
-% 1.2 - Initial STgF guess with sequential matrix inversion and fit to an ILS
-g0 = ExpIntg0(f,TExp);
+% 3 - Compute the initial solution
+g0 = Deconv0(Idall,f,TExp);
 g0Id = g0(Id);
 
-% 1.3 - [Temporary] Verification of the initial guess
-if show_g_Ini == true
-    PlotResults(Id,g0,ConvFct(f,g0),TExp,1)
-end
+% 4 - Weights for the multi-objective function
+W = SetWeigth(g0,f,TExp);           % Set weigths to 70, 15 and 15 %.
+W.TA = [3*ones(round(nData*0.05),1);1*ones(round(nData*0.95),1)];
+W.TA = W.TA(1:nData);
 
-%% 2 - Set the solver parameters
-
-% 2.1 - Lower and upper bounds
+% 5 - Set linear inequality constraints and bounds
 lb = zeros(n,1);                    % Lower bound: 0 for positivity constraint
 
-% 2.2 - Linear inequality constraint for positive STgF first derivative
 if C == 0
     A = []; B = [];                 % No constraint
 elseif C == 1
-    [A,B] = ConstDeriv(Id,1);       % Positivity and negative second derivative
+    [A,B] = ConstDeriv(t,Id,1);     % Positivity and negative second derivative
 elseif C == 2
-    [A,B] = ConstDeriv(Id,2);       % Positivity
+    [A,B] = ConstDeriv(t,Id,2);     % Positivity
 else
     error('Optionnal input for constraints must be 0, 1 or 2.')
 end
@@ -90,18 +87,7 @@ end
 % Note: Usually, the 2 constraints are best, but if bad results occurs after
 % deconvolution, try with one constraint and no constraint in last resort.
 
-%% 3 - Weights for the multi-objective function
-W.T = 1;                            % Weight for T
-W.dg = 10;                          % Weight for dg
-W.ddg = 100;                        % Weight for ddg
-
-% Weight vector for T
-W.TA = [3*ones(round(nData*0.05),1);1*ones(round(nData*0.95),1)];
-W.TA = W.TA(1:nData);
-
-%% 4 - Inversion solver
-
-% 4.1 - Set the solver options
+% 6 - Set optimizer parameters
 opts = optimoptions('fmincon');     % Choose the programming solver
 opts.Algorithm = 'interior-point';  % Solving algorithm
 opts.MaxFunctionEvaluations = Inf;  % Number of calculation before exiting
@@ -111,29 +97,27 @@ opts.StepTolerance = StepTol;       % Termination tolerance
 opts.ConstraintTolerance = 0;       % Tolerance on the constraint violation
 opts.OutputFcn = {@IterFct};        % Custom function for certain variables
 opts.Display = 'final-detailed';    % Display iteration progress symmary
-opts.UseParallel = true;            % Use parallel computing
 opts.HonorBounds = true;            % Constraints respected at all iteration
+opts.UseParallel = false;           % Use parallel computing
 
-% 4.2 - Do the minimization process
-[gOpt,~,~,Out] = fmincon(@(gIter) ObjFun_ghat(gIter,Id,Idall,f,TExp,W),...
+% 7 - Perform main minimization
+[gOpt,~,~,Out] = fmincon(@(gIter) ObjFun(gIter,Id,Idall,f,TExp,W),...
     g0Id,A,B,[],[],lb,[],[],opts);
 
-%% 5 - Interpolation and final convolution
+% 8 - Final interpolation and convolution
+g = pchip(Id,gOpt,Idall);           % Interpolation
+T = ConvFct(f,g);                   % Convolution
 
-% 5.1 - Interpolation
-gOpt(1) = 0;                        % Manual correction
-g = pchip(Id,gOpt,Idall);
-
-% 5.2 - Convolved temperature variations using the estimated STgF (gHat)
-T = ConvFct(f,g);
-
-% 5.3 - Plot final temperature and STgF
+% 9 - Plot figures
 if show_g_End == true
     PlotResults(Id,g,T,TExp,2)
 end
 
-%% 6 - Nested function for iteration outputs
+if show_g_Ini == true
+    PlotResults(Id,g0,ConvFct(f,g0),TExp,1)
+end
 
+% 10 - Output variables
 function [stop] = IterFct(~,OptVal,State)
 %_______________________________________________________________________________
 % Function that save some optimization output variable for each iteration
@@ -151,22 +135,20 @@ if strcmp(State,'iter')         % Store values at the end of an iteration.
 end
 end
 
-%% 7 - Output variable
 Time = toc;
-fprintf("Total optimization time: %2.2f [s]\n",Time)
+fprintf("Total deconvolution time: %2.2f [s]\n",Time)
 
 varargout{1} = Time;
 varargout{2} = [Id,gOpt];
 varargout{3} = Out;
 varargout{4} = IterOut;
-
 end
 
 
 %% Additional functions
 
 
-function [EGlobal] = ObjFun_ghat(gIter,Id,Idall,f,TExp,W)
+function [EGlobal] = ObjFun(gIter,Id,Idall,f,TExp,W)
 %_______________________________________________________________________________
 % [EGlobal] = ObjFun_ghat(gIter,Id,Idall,f,TExp,W)
 % Computes the multi-objective function used in the deconvolution algorithm.
@@ -175,30 +157,29 @@ function [EGlobal] = ObjFun_ghat(gIter,Id,Idall,f,TExp,W)
 %   - gIter: Iterated STgF [-]
 %   - Id: Position of the nodes n0 to use in interpolation [-]
 %   - Idall: Numerized time vector [-]
-%   - f: Incremental temperature function [^oC]
-%   - TExp: Experimental temperature variation (T_exp=T_out-T_0) [^oC]
+%   - f: Incremental temperature function [degC]
+%   - TExp: Experimental temperature variation (T_exp=T_out-T_0) [degC]
 %   - W: Structure of weights for the objective function [-]
 %
 % Output:
 %   - EGlobal: Minimized objective function value [-]
 %_______________________________________________________________________________
 
-% 1 - Interpolation the STgF to the same length of the time vector
+% 1 - Interpolation and derivatives
 gInt = pchip(Id,gIter,Idall);
 
-% 2 - Compute the derivatives of the STgF
-dgInt = diff([0;gInt]);             % First derivative
-ddgInt = diff([0;gInt],2);          % Second derivative
+dgInt = diff([0;gInt]);
+ddgInt = diff([0;gInt],2);
 
-% 3 - Calculate the convolved temperature variation and partial autocorrelation
-TConv = ConvFct(f,gInt);            % Convolve temperature
+% 2 - Convolved temperatures
+TConv = ConvFct(f,gInt);
 
-% 4 - Compute each weighted term of the multi-objective function to minimize
-E(1) = W.T*rms(W.TA.*(TConv-TExp)); % T
-E(2) = W.dg*rms(dgInt);             % dg
-E(3) = W.ddg*rms(ddgInt);           % ddg
+% 3 - Objective function with weights
+E(1) = W.E(1)*rms(W.TA.*(TConv-TExp));
+E(2) = W.E(2)*rms(dgInt);
+E(3) = W.E(3)*rms(ddgInt);
 
-% 5 - Global value of the multi-objective function to minimize
+% 4 - Global value of the multi-objective function
 EGlobal = sum(E);
 end
 
@@ -230,46 +211,71 @@ end
 end
 
 
-function [gIni] = ExpIntg0(f,Te)
+function [gIni] = Deconv0(Idall,f,TExp)
 %_______________________________________________________________________________
 % [gIni] = ExpIntg0(f,Te)
 % Function that use an exponential integral to generate a first approximation of
 % the transfer function used in stationary convolution.
 %
 % Inputs:
+%   - Idall: Numerized time vector [-]
 %   - f: Incremental function that describes the test [-] or [degC]
-%   - Te: Experimental temperature variation [degC]
+%   - TExp: Experimental temperature variation [degC]
 %
 % Outputs:
 %   - gIni: Short-term transfer function initial guess [-]
 %_______________________________________________________________________________
 
-% Vectors of all the same length
-if length(f) ~= length(Te)
-    error('Input values are not of the same length.')
-end
+% 1 - Define objective function
+ObjFun = @(x) rms(ConvFct(f,(x(1)*expint(x(2)./Idall)))-TExp);
 
-% Initial values to the optimization
-Idall = (1:length(Te))';
+% 2 - Perform the optimization on 2 parameters
 x0 = [1,1];
-
-% Objective function as the norm l2 of the residual
-ObjFun = @(x) rms(ConvFct(f,(x(1)*expint(x(2)./Idall)))-Te);
-
-% Performing the minimization of 2 parameters
 xOpt = fminsearch(@(x) ObjFun(x),x0);
 
-% Compute the g0 using fitted parameters
+% 3 - Compute the g0 using fitted parameters
 gIni = real(xOpt(1)*expint(xOpt(2)./Idall));
-
-% Verification of the presence of complex or not a number in the output
-if any(isnan(gIni),'all')
-    error('Presence of NaN')
-end
 end
 
 
-function [A,B] = ConstDeriv(Id,varargin)
+function W = SetWeigth(g0,f,TExp)
+%_______________________________________________________________________________
+% Set the weights of each term of the objective function based on the weights 
+% obtained with the initial guess. The wanted weights are so that E(1)~70%, 
+% E(2)~15% and E(3)~15%.
+%
+% Inputs:
+%   - g0: Initial guess of the transfer function [-]
+%   - f: Incremental temperature function [degC]
+%   - TExp: Experimental temperature variation (TExp = TOut-T0) [degC]
+%
+% Output:
+%   - W: Weights of each term of the objective function to respect desired
+%   proportion.
+%_______________________________________________________________________________
+
+% 0 - Define the proportion for each term
+W0 = [0.7,0.15,0.15];
+
+% 1 - Compute the initial transfer function derivatives
+dg0 = diff([0;g0]);
+ddg0 = diff([0;g0],2);
+
+% 2 - Convolved temperatures
+TConv = ConvFct(f,g0);
+
+% 3 - Compute each weighted term of the multi-objective function to minimize
+E(1) = rms(TConv-TExp);
+E(2) = rms(dg0);
+E(3) = rms(ddg0);
+
+% 4 - Set the objective function weights
+PropIni = W0./sum(E);
+W.E = W0./PropIni;
+end
+
+
+function [A,B] = ConstDeriv(t,Id,varargin)
 %_______________________________________________________________________________
 % [A,B] = NSConstDeriv1(nId)
 % Set the linear inequality constraints for the problem Ax <= b used
@@ -300,8 +306,14 @@ A1 = -A1(1:end-1,:)./h(1:end-1);    % Select the [N-1xN] size and correct with h
 B1 = zeros(n-1,1);                % Vector to constrain the first derivative
 
 % 2 - Second constraint: negative second derivative on last section
-[~,IdNodes] = min(abs(300-Id));     % Find at around 3h of TRT
+% 2.1 - Find time at around 3h of TRT
+if max(t) >= 3600*3                 % Find time at around 3h of TRT
+    [~, IdNodes] = min(abs(3600*3-t(Id)));
+else
+    IdNodes = 0;
+end
 
+% 2.2 - Construct the second derivative A2 and B2
 A2 = zeros(n-2-IdNodes,n);      % Preallocation
 for kk = 1:n-2-IdNodes            % Fill the matrix A2 with second derivative
     c = (Id(IdNodes+kk+1)-Id(IdNodes+kk))/...
@@ -329,13 +341,13 @@ end
 end
 
 
-function DataValidation(f,TExp)
+function DataValidation(t,f,TExp)
 %_______________________________________________________________________________
 % Validate the vectors lengths and their values.
 %_______________________________________________________________________________
 
 % Vectors of all the same length
-if length(f) ~= length(TExp)
+if length(t) ~= length(f) || length(t) ~= length(TExp)
     error('Input values are not of the same length.')
 end
 
@@ -361,7 +373,7 @@ function [n,OptimTol,StepTol,C,show_g_Ini,show_g_End] = OptsValidation(varargin)
 % Validate the optionnal inputs.
 %_______________________________________________________________________________
 
-n = 30;
+n = 35;
 OptimTol = 1e-6;
 StepTol = 1e-15;
 C = 2;
