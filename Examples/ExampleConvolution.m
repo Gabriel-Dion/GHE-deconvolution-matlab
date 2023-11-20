@@ -15,7 +15,7 @@ Tin = table2array(DATA(:,2));
 Tout = table2array(DATA(:,3));
 gRef = table2array(G(:,2));
 
-% Deconvolution algorithm
+% Convolution algorithm
 f = diff([0;Tin-Tout]);     % Incremental temperature function
 tic
 T_tmp = ConvFct(f,gRef);    % Perform convolution
