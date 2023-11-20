@@ -110,11 +110,11 @@ T = ConvFct(f,g);                   % Convolution
 
 % 9 - Plot figures
 if show_g_End == true
-    PlotResults(Id,g,T,TExp,2)
+    PlotResults(t,Id,g,T,TExp,2)
 end
 
 if show_g_Ini == true
-    PlotResults(Id,g0,ConvFct(f,g0),TExp,1)
+    PlotResults(t,Id,g0,ConvFct(f,g0),TExp,1)
 end
 
 % 10 - Output variables
@@ -446,7 +446,7 @@ end
 end
 
 
-function PlotResults(Id,g,TConv,T,numFig)
+function PlotResults(t,Id,g,TConv,T,numFig)
 %_______________________________________________________________________________
 % Plot the results of the deconvolution.
 %
@@ -464,7 +464,7 @@ subplot(2,1,1)
 
 yyaxis left;
 hold on
-plot(g,'LineWidth',1.2,'Color','k',...
+plot(t/(24*3600),g,'LineWidth',1.2,'Color','k',...
     'Marker','o','MarkerIndices',Id,'MarkerSize',3)
 
 ax = gca; ax.FontName = 'Times'; ax.FontSize = 9;
@@ -472,10 +472,10 @@ ax.YMinorTick = 'on'; ax.XMinorTick = 'on';
 ax.YAxis(1).Color = 'k'; ax.YAxis(2).Color = 'k'; ax.XScale = 'log';
 
 yyaxis right;
-plot(diff([0;g]),'LineWidth',1.2,'Color','k','LineStyle','--')
+plot(t/(24*3600),diff([0;g]),'LineWidth',1.2,'Color','k','LineStyle','--')
 hold off
 
-xlabel('Time steps','interpreter','latex');
+xlabel('Time (days)','interpreter','latex');
 yyaxis left; ylabel('$\hat{g}$ [-]','interpreter','latex')
 yyaxis right; ylabel('$\hat{g}''$ [-]','interpreter','latex')
 legend('$\hat{g}$','$\hat{g}$''',...
@@ -488,11 +488,11 @@ ax.XScale = 'log'; ax.YScale = 'log';
 subplot(2,1,2)
 
 hold on
-plot(T,'LineWidth',1,'Color','k','LineStyle','-')
-plot(TConv,'LineWidth',1.2,'Color','b')
+plot(t/(24*3600),T,'LineWidth',1,'Color','k','LineStyle','-')
+plot(t/(24*3600),TConv,'LineWidth',1.2,'Color','b')
 hold off
 
-xlabel('Time steps','interpreter','latex');
+xlabel('Time (days)','interpreter','latex');
 ylabel('$T_{out}-T_0$ [$^\circ$C]','interpreter','latex')
 legend('Experimental','Convolved',...
     'location','best','fontsize',9,'fontname','Times','interpreter','latex')
