@@ -45,7 +45,7 @@ function [g,T,varargout] = DeconvFct(t,f,TExp,varargin)
 %
 % Author: Gabriel Dion
 % Date: 11-2023
-% Version: 3.0.4
+% Version: 3.0.5
 %_______________________________________________________________________________
 
 % 0 - Data validation and initialization
@@ -67,9 +67,7 @@ g0 = Deconv0(Idall,f,TExp);
 g0Id = g0(Id);
 
 % 4 - Weights for the multi-objective function
-W = SetWeigth(g0,f,TExp);           % Set weigths to 70, 15 and 15 %.
-W.TA = [3*ones(round(nData*0.05),1);1*ones(round(nData*0.95),1)];
-W.TA = W.TA(1:nData);
+W = SetWeigth(g0,f,TExp,nData);     % Set weigths to 70, 15 and 15 %.
 
 % 5 - Set linear inequality constraints and bounds
 lb = zeros(n,1);                    % Lower bound: 0 for positivity constraint
@@ -98,7 +96,7 @@ opts.ConstraintTolerance = 0;       % Tolerance on the constraint violation
 opts.OutputFcn = {@IterFct};        % Custom function for certain variables
 opts.Display = 'final-detailed';    % Display iteration progress symmary
 opts.HonorBounds = true;            % Constraints respected at all iteration
-opts.UseParallel = false;           % Use parallel computing
+opts.UseParallel = true;            % Use parallel computing
 
 % 7 - Perform main minimization
 [gOpt,~,~,Out] = fmincon(@(gIter) ObjFun(gIter,Id,Idall,f,TExp,W),...
@@ -175,9 +173,9 @@ ddgInt = diff([0;gInt],2);
 TConv = ConvFct(f,gInt);
 
 % 3 - Objective function with weights
-E(1) = W.E(1)*rms(W.TA.*(TConv-TExp));
-E(2) = W.E(2)*rms(dgInt);
-E(3) = W.E(3)*rms(ddgInt);
+E(1) = W{1}*rms(W{4}.*(TConv-TExp));    % T
+E(2) = W{2}*rms(dgInt);                 % dg
+E(3) = W{3}*rms(ddgInt);                % ddg
 
 % 4 - Global value of the multi-objective function
 EGlobal = sum(E);
@@ -238,7 +236,7 @@ gIni = real(xOpt(1)*expint(xOpt(2)./Idall));
 end
 
 
-function W = SetWeigth(g0,f,TExp)
+function W = SetWeigth(g0,f,TExp,nData)
 %_______________________________________________________________________________
 % Set the weights of each term of the objective function based on the weights 
 % obtained with the initial guess. The wanted weights are so that E(1)~70%, 
@@ -271,7 +269,11 @@ E(3) = rms(ddg0);
 
 % 4 - Set the objective function weights
 PropIni = W0./sum(E);
-W.E = W0./PropIni;
+W = num2cell(W0./PropIni);
+
+% 5 - Set array weight
+W{4} = [3*ones(round(nData*0.05),1);1*ones(round(nData*0.95),1)];
+W{4} = W{4}(1:nData);
 end
 
 
@@ -284,7 +286,11 @@ function [A,B] = ConstDeriv(t,Id,varargin)
 %   2. A negative second derivative constraint after an inflexion point.
 %
 % Input:
+%   - t: Time vector starting at 0, with constant time step (see [1]) [s]
 %   - Id: Notes position on the transfer function [-]
+%   - varargin:(optinal) Choice of constraints (default 2):
+%       1: A positive first derivative constraint (strictly growing function).
+%       2: A negative second derivative constraint after an inflexion point.
 %
 % Outputs:
 %   - A: Linear inequality constraint matrix [MxN], where M is the
@@ -292,18 +298,16 @@ function [A,B] = ConstDeriv(t,Id,varargin)
 %   - B: Vector [Mx1] of constraints to respect.
 %_______________________________________________________________________________
 
+% 0 - Initial parameters
 n = length(Id);
 
 % 1 - First constraint: positive first derivative
-
-% Vector to set matrix A
 e = ones(n,1);
 h = diff([0;Id]);
 
-% Setting the linear inequality equation
-A1 = diag(-e)+diag(e(1:(n-1)),1); % Matrix for first order derivative
+A1 = diag(-e)+diag(e(1:(n-1)),1);   % Matrix for first order derivative
 A1 = -A1(1:end-1,:)./h(1:end-1);    % Select the [N-1xN] size and correct with h
-B1 = zeros(n-1,1);                % Vector to constrain the first derivative
+B1 = zeros(n-1,1);                  % Vector to constrain the first derivative
 
 % 2 - Second constraint: negative second derivative on last section
 % 2.1 - Find time at around 3h of TRT
@@ -314,14 +318,14 @@ else
 end
 
 % 2.2 - Construct the second derivative A2 and B2
-A2 = zeros(n-2-IdNodes,n);      % Preallocation
-for kk = 1:n-2-IdNodes            % Fill the matrix A2 with second derivative
+A2 = zeros(n-2-IdNodes,n);          % Preallocation
+for kk = 1:n-2-IdNodes              % Fill the matrix A2 with second derivative
     c = (Id(IdNodes+kk+1)-Id(IdNodes+kk))/...
         (Id(IdNodes+kk)-Id(IdNodes+kk-1));
     A2(kk,IdNodes+kk-1:IdNodes+kk+1) = [c,-(1+c),1];
 end
 
-B2 = zeros(n-2-IdNodes,1);        % [Mx1] vector with M=N-2
+B2 = zeros(n-2-IdNodes,1);          % [Mx1] vector with M=N-2
 
 % 3 - Setting the output constraints depending on the choice wanted
 if varargin{1} == 1
@@ -373,7 +377,7 @@ function [n,OptimTol,StepTol,C,show_g_Ini,show_g_End] = OptsValidation(varargin)
 % Validate the optionnal inputs.
 %_______________________________________________________________________________
 
-n = 35;
+n = 30;
 OptimTol = 1e-6;
 StepTol = 1e-15;
 C = 2;
