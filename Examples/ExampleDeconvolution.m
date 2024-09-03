@@ -18,7 +18,8 @@ gRef = table2array(G(:,2));
 % Deconvolution algorithm
 f = diff([0;Tin-Tout]);     % Incremental temperature function
 T = Tout-Tout(1);           % Experimental temperature to deconvolve
-[g,TConv,Time,gOpt,Out,IterOut] = DeconvFct(t,f,T,50,1e-10,1e-20,2,true,true);
+% [g,TConv,Time,gOpt,Out,IterOut] = DeconvFct(t,f,T,50,1e-10,1e-20,2,true,true);
+[g,TConv,Time,gOpt,Out,IterOut] = DeconvFctOpt(t,f,T,50,1e-10,1e-20,2,true,true);
 
 % Print results
 fprintf('Temperature RMSE: %1.3f [degC]\n',rms(TConv-T))
