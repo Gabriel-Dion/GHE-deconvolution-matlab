@@ -19,13 +19,11 @@ nData = length(f);
 Pad = 2*nData-1;
 
 % Perform non-circular convolution in the spectral domain using padded signals
-y = real(ifft(fft(f,Pad).*fft(g,Pad)));
-
-% Cut the signal to the length of the excitation function
+y = ifft(fft(f,Pad).*fft(g,Pad),'symmetric');
 y = y(1:nData);
 
 % Verification of the presence of complex or not a number in the output
-if any(isnan(y),'all') || any(~isreal(y),'all')
-    error('Presence of NaN or complex')
+if any(isnan(y),'all')
+    error('Presence of NaN.')
 end
 end
