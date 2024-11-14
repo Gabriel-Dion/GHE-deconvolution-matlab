@@ -1,6 +1,5 @@
 function [y] = ConvFct(f,g)
 %_______________________________________________________________________________
-% [y]=convFFT(f,g)
 % Performs the non-circular convolution of functions f and g in the spectral
 % domain using the fast Fourier transform and its inverse. The input signals are
 % padded with zeros so that the total length of each signal is 2*n-1.
@@ -21,9 +20,4 @@ Pad = 2*nData-1;
 % Perform non-circular convolution in the spectral domain using padded signals
 y = ifft(fft(f,Pad).*fft(g,Pad),'symmetric');
 y = y(1:nData);
-
-% Verification of the presence of complex or not a number in the output
-if any(isnan(y),'all')
-    error('Presence of NaN.')
-end
 end
